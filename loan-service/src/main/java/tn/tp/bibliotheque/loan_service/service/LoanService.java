@@ -1,5 +1,7 @@
 package tn.tp.bibliotheque.loan_service.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -19,6 +21,7 @@ import java.util.Optional;
 
 @Service
 public class LoanService {
+    private static final Logger log = LoggerFactory.getLogger(LoanService.class);
 
     private final LoanRepository loanRepository;
     private final RestTemplate restTemplate;
@@ -172,7 +175,7 @@ public class LoanService {
 
             return response.getBody();
         } catch (Exception e) {
-            System.err.println("Erreur lors de la récupération du livre: " + e.getMessage());
+            log.error("Erreur lors de la récupération du livre: {}", e.getMessage());
             return null;
         }
     }
@@ -195,7 +198,7 @@ public class LoanService {
                     Object.class
             );
         } catch (Exception e) {
-            System.err.println("Erreur lors de la mise à jour du livre: " + e.getMessage());
+            log.error("Erreur lors de la mise à jour du livre: {}", e.getMessage());
         }
     }
 
@@ -206,9 +209,9 @@ public class LoanService {
                     RabbitConfig.ROUTING_KEY,
                     notification
             );
-            System.out.println("Notification envoyée: " + notification);
+            log.info("Notification envoyée: {}", notification);
         } catch (Exception e) {
-            System.err.println("Erreur lors de l'envoi de la notification: " + e.getMessage());
+            log.error("Erreur lors de l'envoi de la notification: {}", e.getMessage());
         }
     }
 }

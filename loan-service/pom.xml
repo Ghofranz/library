@@ -126,10 +126,14 @@
 
 	<build>
 		<plugins>
+
+			<!-- Spring Boot -->
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+
+			<!-- JaCoCo -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -152,6 +156,30 @@
 					</execution>
 				</executions>
 			</plugin>
+
+			<!-- OpenRewrite -->
+			<plugin>
+				<groupId>org.openrewrite.maven</groupId>
+				<artifactId>rewrite-maven-plugin</artifactId>
+				<version>6.36.0</version>
+
+				<configuration>
+					<activeRecipes>
+						<recipe>
+							library.LoggingRefactoring						</recipe>
+					</activeRecipes>
+					<exportDatatables>true</exportDatatables>
+				</configuration>
+
+				<dependencies>
+					<dependency>
+						<groupId>org.openrewrite.recipe</groupId>
+						<artifactId>rewrite-logging-frameworks</artifactId>
+						<version>3.32.0</version>
+					</dependency>
+				</dependencies>
+			</plugin>
+
 		</plugins>
 	</build>
 </project>

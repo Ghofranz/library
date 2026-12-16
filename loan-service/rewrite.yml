@@ -1,0 +1,9 @@
+type: specs.openrewrite.org/v1beta/recipe
+name: library.LoggingRefactoring
+displayName: Improve Java logging
+description: Replace system print statements with SLF4J logging.
+recipeList:
+  - org.openrewrite.java.logging.SystemPrintToLogging:
+      addLogger: true
+      loggerName: log
+      loggingFramework: SLF4J
