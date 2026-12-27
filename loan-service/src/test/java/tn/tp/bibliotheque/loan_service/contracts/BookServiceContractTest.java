@@ -1,6 +1,8 @@
 package tn.tp.bibliotheque.loan_service.contracts;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.contract.stubrunner.spring.AutoConfigureStubRunner;
 import org.springframework.cloud.contract.stubrunner.spring.StubRunnerProperties;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
         stubsMode = StubRunnerProperties.StubsMode.LOCAL
 )
 public class BookServiceContractTest {
+    private static final Logger log = LoggerFactory.getLogger(BookServiceContractTest.class);
 
     private RestTemplate restTemplate = new RestTemplate();
 
@@ -43,8 +46,8 @@ public class BookServiceContractTest {
         assertTrue(response.getBody().contains("Le Petit Prince"));
         assertTrue(response.getBody().contains("Antoine de Saint-Exupéry"));
 
-        System.out.println("✅ Test shouldGetBookById réussi !");
-        System.out.println("Réponse: " + response.getBody());
+        log.info("✅ Test shouldGetBookById réussi !");
+        log.info("Réponse: {}", response.getBody());
     }
 
     @Test
@@ -64,7 +67,7 @@ public class BookServiceContractTest {
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("Le Petit Prince"));
 
-        System.out.println("✅ Test shouldGetAvailableBooks réussi !");
-        System.out.println("Réponse: " + response.getBody());
+        log.info("✅ Test shouldGetAvailableBooks réussi !");
+        log.info("Réponse: {}", response.getBody());
     }
 }

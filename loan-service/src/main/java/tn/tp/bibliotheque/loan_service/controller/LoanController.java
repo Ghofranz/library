@@ -1,5 +1,7 @@
 package tn.tp.bibliotheque.loan_service.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.tp.bibliotheque.loan_service.entity.Loan;
@@ -11,6 +13,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/loans")
 public class LoanController {
+    private static final Logger log = LoggerFactory.getLogger(LoanController.class);
 
     private final LoanService loanService;
 
@@ -50,9 +53,7 @@ public class LoanController {
             @RequestBody Map<String, Object> request,
             @RequestHeader("Authorization") String authHeader) {
 
-        System.out.println("=== REQUÊTE CRÉATION EMPRUNT REÇUE ===");
-        System.out.println("Auth Header: " + authHeader);
-        System.out.println("Request Body: " + request);
+        log.info("=== REQUÊTE CRÉATION EMPRUNT REÇUE ===");
 
         Long bookId = Long.valueOf(request.get("bookId").toString());
         String nomUtilisateur = request.get("nomUtilisateur").toString();
@@ -63,7 +64,6 @@ public class LoanController {
             token = authHeader.substring(7);
         }
 
-        System.out.println("Token extrait (début): " + token.substring(0, Math.min(20, token.length())) + "...");
 
         Map<String, Object> response = loanService.createLoan(bookId, nomUtilisateur, token);
 

@@ -1,0 +1,14 @@
+image: maven:3.9.9-eclipse-temurin-21
+
+pipelines:
+  default:
+    - step:
+        name: Build and Test Loan Service
+        caches:
+          - maven
+        script:
+          - cd loan-service
+          - mvn clean verify -Deureka.client.enabled=false
+        artifacts:
+          - loan-service/target/site/jacoco/**
+          - loan-service/target/cucumber-report.html
