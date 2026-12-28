@@ -1,279 +1,192 @@
-# Smart Library 
+# Smart Library
 
-Système de gestion de bibliothèque construit sur une architecture microservices complète.  
+### Library Management & Distributed Software Architecture
 
----
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.2-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Messaging-FF6600?style=flat-square&logo=rabbitmq&logoColor=white)
+![OpenRewrite](https://img.shields.io/badge/OpenRewrite-Refactoring-17365D?style=flat-square)
+![Maven](https://img.shields.io/badge/Maven-Build-C71A36?style=flat-square&logo=apachemaven)
+![Bitbucket](https://img.shields.io/badge/Bitbucket-Pipelines-0052CC?style=flat-square&logo=bitbucket)
 
-## Vue d'ensemble
+## Présentation
 
-Smart Library démontre une architecture de production moderne : 9 microservices indépendants, communication synchrone et asynchrone, authentification distribuée par JWT, programmation réactive avec WebFlux, et tests de contrat entre services.
+Smart Library est une application de gestion de bibliothèque fondée sur une architecture microservices Java et Spring Boot. Elle centralise la gestion du catalogue, des utilisateurs, des stocks, des emprunts et des notifications.
 
-**Stack** : Java 21 · Spring Boot 3.3.2 · Spring Cloud 2023.0.3 · RabbitMQ · H2 · Maven
-
----
+Le projet explore également la maintenabilité des applications distribuées à travers le refactoring automatisé, les tests de non-régression, les contrats d'API et l'intégration continue. Ces travaux sont concentrés sur le microservice de gestion des emprunts dans la branche `feature/code-quality`.
 
 ## Architecture
 
+L'application comprend sept services métier et techniques exposés via une API Gateway, ainsi qu'un registre de services Eureka. Les échanges reposent sur REST pour les appels synchrones et RabbitMQ pour les notifications asynchrones.
+
+```mermaid
+flowchart TD
+    C[Clients REST] --> G[API Gateway :8888]
+    G --> A[Auth Service]
+    G --> U[User Service]
+    G --> B[Book Service]
+    G --> I[Inventory Service]
+    G --> L[Loan Service]
+    G --> S[Search Service]
+    G --> N[Notification Service]
+    L -->|REST| B
+    L -->|Publication| R[RabbitMQ]
+    R -->|Consommation| N
+    S -->|WebClient| B
+    S -->|WebClient| I
+    G -. Découverte .-> E[Eureka :8761]
 ```
-Clients
-   │
-   ▼
-API Gateway :8888  ◄──────── Eureka Server :8761
-   │                         (service discovery)
-   ├── auth-service       :8081  (JWT)
-   ├── user-service       :8085  (JPA)
-   ├── book-service       :8082  (JPA + Spring Cloud Contract)
-   ├── inventory-service  :8086  (JPA)
-   ├── loan-service       :8083  (JPA + RabbitMQ producer)
-   ├── search-service     :8087  (WebFlux / Reactive)
-   └── notification-service :8084 (WebFlux + RabbitMQ consumer)
 
-loan-service ──[REST sync]──► book-service
-loan-service ──[RabbitMQ]───► notification-service
-search-service ──[WebClient]─► book-service + inventory-service
-```
+| Module | Port | Responsabilité |
+|---|---:|---|
+| `discovery-server` | 8761 | Découverte et enregistrement des services |
+| `api-gateway` | 8888 | Routage centralisé des requêtes |
+| `auth-service` | 8081 | Authentification et génération de JWT |
+| `book-service` | 8082 | Gestion du catalogue |
+| `loan-service` | 8083 | Gestion des emprunts et retours |
+| `notification-service` | 8084 | Notifications asynchrones |
+| `user-service` | 8085 | Utilisateurs, rôles et statuts |
+| `inventory-service` | 8086 | Gestion des stocks et exemplaires |
+| `search-service` | 8087 | Recherche réactive et agrégation de données |
 
----
+## Fonctionnalités principales
 
-## Services
+- Gestion du catalogue, des utilisateurs et des stocks.
+- Gestion du cycle de vie des emprunts et vérification de la disponibilité des livres.
+- Publication de notifications d'emprunt et de retour via RabbitMQ.
+- Recherche multicritère avec agrégation des données du catalogue et de l'inventaire.
+- Flux réactifs avec Spring WebFlux et Server-Sent Events.
+- Authentification JWT et gestion des rôles.
 
-| Service | Port | Technologie clé | Rôle |
-|---|---|---|---|
-| `discovery-server` | 8761 | Eureka Server | Registre de services |
-| `api-gateway` | 8888 | Spring Cloud Gateway | Point d'entrée unique, routage, CORS |
-| `auth-service` | 8081 | JWT (jjwt 0.11) | Login, génération et validation de tokens |
-| `user-service` | 8085 | JPA + Security | Utilisateurs, rôles, statuts |
-| `book-service` | 8082 | JPA + Contract Verifier | Catalogue, Spring Cloud Contract producer |
-| `inventory-service` | 8086 | JPA | Stock physique, copies disponibles |
-| `loan-service` | 8083 | JPA + AMQP | Emprunts, appels REST vers book, publication RabbitMQ |
-| `search-service` | 8087 | WebFlux (Mono/Flux) | Recherche réactive multi-critères + SSE |
-| `notification-service` | 8084 | WebFlux + AMQP | Réception async, stockage, streaming SSE |
+## Qualité logicielle et refactoring automatisé
 
----
+### OpenRewrite
 
-## Concepts couverts
+Le module [loan-service](loan-service/) intègre le plugin Maven OpenRewrite et une recette déclarative personnalisée, [library.LoggingRefactoring](loan-service/rewrite.yml).
 
-| Concept | Implémentation |
-|---|---|
-| REST Microservices | APIs REST sur tous les services |
-| JPA + communication inter-services | `RestTemplate` loan → book |
-| Service Discovery + Gateway | Eureka + Spring Cloud Gateway |
-| Spring Security + JWT | Filtre JWT sur chaque service |
-| Messagerie asynchrone | RabbitMQ loan → notification |
-| Tests de contrat | Spring Cloud Contract producer/consumer |
-| Programmation réactive | WebFlux Mono/Flux + Server-Sent Events |
+Cette recette s'appuie sur `SystemPrintToLogging` pour remplacer les instructions d'affichage console par une journalisation SLF4J. La configuration active également l'export des tables de résultats OpenRewrite.
 
----
+Le code du service utilise notamment une journalisation paramétrée pour les erreurs de communication REST et les notifications RabbitMQ.
 
-## Prérequis
-
-- Java 21
-- Maven 3.8+
-- Docker (pour RabbitMQ)
-
----
-
-## Démarrage
-
-**1. Lancer RabbitMQ**
+Depuis la racine du dépôt :
 
 ```bash
-docker run -d --name rabbitmq \
-  -p 5672:5672 -p 15672:15672 \
-  rabbitmq:management
+cd loan-service
+mvn rewrite:dryRun
+mvn rewrite:run
 ```
 
-**2. Démarrer les services dans l'ordre**
+Le premier objectif permet d'examiner les transformations proposées avant de modifier les sources. Le second applique la recette configurée. Les changements peuvent ensuite être examinés avec `git diff` et validés par les tests.
 
-```bash
-# Terminal 1 — toujours en premier
-cd discovery-server && mvn spring-boot:run
+### Tests automatisés
 
-# Terminal 2
-cd api-gateway && mvn spring-boot:run
-
-# Terminaux 3 à 9 (ordre libre ensuite)
-cd auth-service && mvn spring-boot:run
-cd user-service && mvn spring-boot:run
-cd book-service && mvn spring-boot:run
-cd inventory-service && mvn spring-boot:run
-cd loan-service && mvn spring-boot:run
-cd notification-service && mvn spring-boot:run
-cd search-service && mvn spring-boot:run
-```
-
-**3. Vérifier**
-
-- Eureka dashboard : http://localhost:8761 (8 services enregistrés)
-- RabbitMQ dashboard : http://localhost:15672 (guest/guest)
-
----
-
-## Utilisation rapide
-
-**Authentification**
-
-```bash
-curl -X POST http://localhost:8888/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
-# → {"token":"eyJ...","username":"admin"}
-```
-
-Copier le token et l'utiliser dans les appels suivants :
-
-```bash
-TOKEN="eyJ..."
-```
-
-**Créer un emprunt** (déclenche REST sync + message RabbitMQ)
-
-```bash
-curl -X POST http://localhost:8888/loans \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"bookId":1,"nomUtilisateur":"Jean Dupont"}'
-```
-
-À ce moment, observer dans les consoles :
-1. `loan-service` → appel REST vers `book-service` (vérification disponibilité)
-2. `notification-service` → message RabbitMQ reçu, notification créée
-
-**Retourner le livre**
-
-```bash
-curl -X PUT http://localhost:8888/loans/1/return \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-**Recherche réactive**
-
-```bash
-# Tous les livres enrichis (book + inventory)
-curl http://localhost:8888/search -H "Authorization: Bearer $TOKEN"
-
-# Recherche par auteur
-curl http://localhost:8888/search/author/hugo -H "Authorization: Bearer $TOKEN"
-
-# Stream Server-Sent Events
-curl http://localhost:8888/search/stream \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Accept: text/event-stream"
-```
-
-**Tests de contrat**
-
-```bash
-# Producer (génère les stubs)
-cd book-service && mvn clean test
-
-# Consumer (utilise les stubs, book-service n'a pas besoin de tourner)
-cd loan-service && mvn clean test
-```
-
----
-
-## Flux métier principal
-
-```
-1. Login ──────────────────────────────► auth-service → Token JWT
-
-2. Recherche livre ────────────────────► search-service
-                                          └── WebClient → book-service
-                                          └── WebClient → inventory-service
-
-3. Emprunt ────────────────────────────► loan-service
-                                          ├── REST → book-service (vérif. dispo)
-                                          ├── REST → book-service (mise à jour dispo)
-                                          └── RabbitMQ → notification-service
-
-4. Retour ─────────────────────────────► loan-service
-                                          ├── REST → book-service (rend disponible)
-                                          └── RabbitMQ → notification-service
-```
-
----
-
-## Endpoints principaux
-
-Tous les endpoints passent par le gateway `http://localhost:8888`.
-
-```
-POST   /auth/login
-GET    /auth/validate
-
-GET    /books                   GET /books/disponibles
-POST   /books                   PUT /books/{id}
-PATCH  /books/{id}/disponibilite
-
-GET    /inventory               GET /inventory/public/check/{bookId}
-GET    /inventory/stats         GET /inventory/low-stock
-
-GET    /loans                   POST /loans
-PUT    /loans/{id}/return       GET  /loans/en-cours
-
-GET    /users                   POST /users
-PATCH  /users/{id}/status       GET  /users/public/check/{id}
-
-GET    /search                  GET /search/title/{title}
-GET    /search/author/{author}  GET /search/query?q=...
-GET    /search/available        GET /search/stream   (SSE)
-
-GET    /notifications           GET /notifications/unread
-GET    /notifications/stream    (SSE)
-PUT    /notifications/{id}/read
-```
-
----
-
-## Données initiales
-
-**Utilisateurs** (admin/admin123 · user/user123 pour l'auth)
-
-| Username | Rôle | Statut |
+| Approche | Outils | Périmètre |
 |---|---|---|
-| admin | ADMIN | ACTIVE |
-| librarian | LIBRARIAN | ACTIVE |
-| jean | MEMBER | ACTIVE |
-| pierre | PREMIUM_MEMBER | ACTIVE |
-| sophie | MEMBER | BLOCKED |
+| Tests unitaires | JUnit 5, Mockito | Création et retour des emprunts, refus des demandes invalides, interactions REST et RabbitMQ |
+| Tests comportementaux | Cucumber, Gherkin | Emprunt d'un livre disponible, indisponible ou inexistant |
+| Tests de contrat | Spring Cloud Contract, Stub Runner | Compatibilité des échanges entre le catalogue et le service d'emprunts |
+| Couverture du code | JaCoCo | Rapport de couverture du module loan-service |
 
-**Livres** (5 classiques de la littérature française, IDs 1–5)
+Les tests unitaires isolent les dépendances du service métier avec Mockito. Les tests de contrat utilisent des stubs générés à partir des contrats du service catalogue.
 
-Le Petit Prince · Les Misérables · L'Étranger · Germinal · Madame Bovary
+### Validation du refactoring
 
----
+La démarche de validation consiste à établir un état de référence avec les tests, examiner les transformations OpenRewrite, appliquer les modifications, puis relancer le build et les tests.
 
-## Dépannage rapide
+```mermaid
+flowchart LR
+    A[Tests de référence] --> B[OpenRewrite dry run]
+    B --> C[Revue des modifications]
+    C --> D[Application de la recette]
+    D --> E[Build et tests]
+    E --> F[Rapports de couverture et de tests]
+```
 
-| Problème | Solution |
+Ce schéma décrit la démarche de validation ; les étapes OpenRewrite ne sont pas exécutées automatiquement par le pipeline CI actuel.
+
+## Intégration continue
+
+Le fichier [bitbucket-pipelines.yml](bitbucket-pipelines.yml) définit un pipeline dédié au service d'emprunts avec Maven 3.9.9 et Java 21.
+
+Le pipeline est configuré pour exécuter :
+
+```bash
+cd loan-service
+mvn clean verify -Deureka.client.enabled=false
+```
+
+Les rapports suivants sont déclarés comme artefacts :
+
+| Rapport | Emplacement dans le dépôt |
 |---|---|
-| Service non enregistré dans Eureka | Vérifier que `discovery-server` a démarré en premier, attendre ~30s |
-| Token expiré (401) | Relancer `POST /auth/login` |
-| RabbitMQ inaccessible | `docker restart rabbitmq` |
-| Port déjà utilisé | `netstat -ano \| findstr :PORT` (Windows) ou `lsof -i :PORT` (Mac/Linux) |
+| JaCoCo | `loan-service/target/site/jacoco/` |
+| Cucumber | `loan-service/target/cucumber-report.html` |
 
----
+Les tests consommateurs Spring Cloud Contract utilisent des stubs locaux. Sur un environnement Maven vierge, il faut générer et installer les stubs du module `book-service` avant d'exécuter ces tests. Cette préparation n'est pas encore incluse dans le pipeline actuel.
 
-## Structure du projet
+## Stack technique
 
+| Domaine | Technologies |
+|---|---|
+| Backend | Java 21, Spring Boot 3.3.2, Spring Data JPA |
+| Architecture distribuée | Spring Cloud 2023.0.3, Eureka, Spring Cloud Gateway |
+| Communication | REST, RestTemplate, WebClient, RabbitMQ |
+| Programmation réactive | Spring WebFlux, Mono, Flux, SSE |
+| Sécurité | Spring Security, JWT |
+| Persistance | H2 |
+| Refactoring | OpenRewrite, SLF4J |
+| Tests | JUnit 5, Mockito, Cucumber, Gherkin, Spring Cloud Contract, JaCoCo |
+| Build et infrastructure | Maven, Docker, Bitbucket Pipelines |
+
+## Exécution locale
+
+### Prérequis
+
+Java 21, Maven 3.8+ et Docker.
+
+```bash
+git clone -b feature/code-quality https://github.com/Ghofranz/library.git
+cd library
+docker run -d --name library-rabbitmq -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 rabbitmq:management
 ```
-library/
-├── discovery-server/       Eureka Server
-├── api-gateway/            Spring Cloud Gateway + CORS
-├── auth-service/           JWT login/validate
-├── user-service/           Gestion utilisateurs/rôles
-├── book-service/           Catalogue + contrats Groovy
-│   └── src/test/resources/contracts/book/
-├── inventory-service/      Stock physique
-├── loan-service/           Emprunts + RabbitMQ publisher
-│   └── src/test/…contracts/ Stub runner consumer test
-├── search-service/         WebFlux + WebClient
-├── notification-service/   WebFlux + RabbitMQ listener
-└── pom.xml                 Aggregator Maven
+
+Démarrer `discovery-server` en premier, puis les autres modules dans des terminaux séparés avec `mvn spring-boot:run` depuis leurs répertoires respectifs. Démarrer le catalogue avant de tester les emprunts.
+
+- Eureka : http://localhost:8761
+- API Gateway : http://localhost:8888
+- Interface RabbitMQ : http://localhost:15672
+
+Les configurations locales et les comptes de démonstration ne sont pas destinés à un déploiement en production.
+
+### Exécuter les tests
+
+Depuis la racine du dépôt :
+
+```bash
+mvn -f book-service/pom.xml clean install -Deureka.client.enabled=false
+mvn -f loan-service/pom.xml clean verify -Deureka.client.enabled=false
 ```
 
----
+L'installation du module producteur prépare les stubs utilisés par les tests de contrat du consommateur. Selon la configuration locale, les tests de contexte Spring peuvent nécessiter des services d'infrastructure disponibles.
+
+### API principales
+
+Les requêtes passent par la Gateway sur le port 8888. Fournir un jeton Bearer pour les routes protégées.
+
+| Méthode | Route | Fonction |
+|---|---|---|
+| POST | `/auth/login` | Authentification |
+| GET | `/books` | Catalogue |
+| GET | `/inventory/public/check/{bookId}` | Disponibilité du stock |
+| POST | `/loans` | Création d'un emprunt |
+| PUT | `/loans/{id}/return` | Retour d'un livre |
+| GET | `/search/query?q=...` | Recherche |
+| GET | `/notifications` | Notifications |
+
+Pour les scénarios de démonstration détaillés, consulter [DEMO_GUIDE.md](DEMO_GUIDE.md).
 
 ## Auteur
-ZOUAGHI Ghofran 
+
+**Ghofran Zouaghi** — Élève ingénieure en Génie Logiciel
+
+[Profil GitHub](https://github.com/Ghofranz)
